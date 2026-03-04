@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Prop Command Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Bebas+Neue&family=DM+Sans:wght@300;400;500;600;700&display=swap');
+[data-theme="dark"]{--bg:#080a0e;--surface:#0e1117;--surface2:#13161f;--border:#1c2030;--border2:#242840;--cyan:#00d4e8;--green:#00e676;--red:#ff3d5a;--warn:#ffab00;--purple:#b388ff;--text:#dde2f0;--muted:#4a5170;--muted2:#6b7594;}
+[data-theme="light"]{--bg:#f0f2f8;--surface:#ffffff;--surface2:#f5f7fc;--border:#dde2ee;--border2:#c8d0e8;--cyan:#0099b8;--green:#00a855;--red:#d42a45;--warn:#cc8800;--purple:#7c4dff;--text:#1a1d2e;--muted:#8892b0;--muted2:#5a6480;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;transition:background 0.3s,color 0.3s;}
+[data-theme="dark"] body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,232,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,232,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+
+/* AUTH SCREEN */
+#auth-screen{position:fixed;inset:0;background:var(--bg);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;}
+.auth-box{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:36px;width:100%;max-width:400px;}
+.auth-logo{font-family:'Bebas Neue',sans-serif;font-size:32px;letter-spacing:2px;color:var(--text);margin-bottom:4px;}
+.auth-logo span{color:var(--cyan);}
+.auth-sub{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted2);letter-spacing:1.5px;margin-bottom:28px;}
+.auth-tabs{display:flex;gap:0;margin-bottom:24px;background:var(--surface2);border-radius:8px;padding:3px;}
+.auth-tab{flex:1;padding:8px;text-align:center;font-family:'DM Mono',monospace;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;border-radius:6px;transition:all 0.2s;color:var(--muted2);}
+.auth-tab.active{background:var(--cyan);color:#000;}
+.auth-form-group{margin-bottom:14px;}
+.auth-label{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted2);display:block;margin-bottom:6px;}
+.auth-input{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:11px 14px;font-size:14px;font-family:'DM Mono',monospace;color:var(--text);outline:none;transition:border-color 0.2s;}
+.auth-input:focus{border-color:var(--cyan);}
+.auth-btn{width:100%;background:var(--cyan);color:#000;border:none;border-radius:8px;padding:13px;font-size:13px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:1px;cursor:pointer;margin-top:6px;transition:opacity 0.2s;}
+.auth-btn:hover{opacity:0.88;}
+.auth-error{background:rgba(255,61,90,0.1);border:1px solid rgba(255,61,90,0.3);border-radius:6px;padding:10px 14px;font-family:'DM Mono',monospace;font-size:12px;color:var(--red);margin-top:12px;display:none;}
+.auth-success{background:rgba(0,230,118,0.1);border:1px solid rgba(0,230,118,0.3);border-radius:6px;padding:10px 14px;font-family:'DM Mono',monospace;font-size:12px;color:var(--green);margin-top:12px;display:none;}
+
+/* LOADING */
+.loading-overlay{position:fixed;inset:0;background:rgba(8,10,14,0.85);z-index:150;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;}
+.loading-overlay.show{display:flex;}
+.spinner{width:36px;height:36px;border:3px solid var(--border2);border-top-color:var(--cyan);border-radius:50%;animation:spin 0.7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.loading-text{font-family:'DM Mono',monospace;font-size:12px;color:var(--muted2);}
+
+/* STICKY BAR */
+.sticky-bar{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--border);padding:9px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;backdrop-filter:blur(10px);}
+.sticky-item{display:flex;flex-direction:column;gap:2px;}
+.sticky-label{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted2);}
+.sticky-value{font-family:'DM Mono',monospace;font-size:12px;font-weight:500;}
+.sticky-sep{width:1px;height:30px;background:var(--border);flex-shrink:0;}
+.sticky-right{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.top-btn{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:5px 11px;font-size:10px;font-family:'DM Mono',monospace;cursor:pointer;color:var(--text);transition:all 0.2s;white-space:nowrap;}
+.top-btn:hover{border-color:var(--cyan);}
+.user-badge{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2);padding:5px 11px;background:var(--surface2);border:1px solid var(--border);border-radius:20px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+/* DEADLINE BADGES */
+.deadline-badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
+.badge{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:9px 13px;}
+.badge.urgent{border-color:rgba(255,61,90,0.4);background:rgba(255,61,90,0.06);}
+.badge.warn{border-color:rgba(255,171,0,0.4);background:rgba(255,171,0,0.06);}
+.badge.ok{border-color:rgba(0,230,118,0.3);background:rgba(0,230,118,0.04);}
+.badge-text{font-family:'DM Mono',monospace;font-size:10px;}
+.badge-title{color:var(--text);font-weight:500;}
+.badge-days{font-size:9px;color:var(--muted2);}
+
+.wrapper{position:relative;z-index:1;max-width:1150px;margin:0 auto;padding:22px 20px;}
+.top-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px;}
+.brand-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(24px,5vw,42px);letter-spacing:2px;line-height:1;}
+.brand-title span{color:var(--cyan);}
+.brand-sub{font-family:'DM Mono',monospace;font-size:11px;color:var(--muted2);letter-spacing:1.5px;margin-top:4px;}
+
+.tabs{display:flex;gap:2px;margin-bottom:22px;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+.tab{padding:8px 13px;font-size:10px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--muted2);cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s;margin-bottom:-1px;font-family:'DM Mono',monospace;white-space:nowrap;}
+.tab:hover{color:var(--text);}.tab.active{color:var(--cyan);border-bottom-color:var(--cyan);}
+.panel{display:none;}.panel.active{display:block;}
+
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:18px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;position:relative;overflow:hidden;transition:border-color 0.2s,transform 0.15s;}
+.stat-card:hover{border-color:var(--border2);transform:translateY(-1px);}
+.stat-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--cyan);}
+.stat-card.green::after{background:var(--green);}.stat-card.red::after{background:var(--red);}.stat-card.warn::after{background:var(--warn);}.stat-card.purple::after{background:var(--purple);}
+.stat-label{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted2);margin-bottom:7px;}
+.stat-value{font-family:'DM Mono',monospace;font-size:clamp(13px,2vw,19px);font-weight:500;line-height:1;}
+.sv-cyan{color:var(--cyan);}.sv-green{color:var(--green);}.sv-red{color:var(--red);}.sv-warn{color:var(--warn);}.sv-purple{color:var(--purple);}
+.stat-sub{font-size:10px;color:var(--muted);margin-top:5px;font-family:'DM Mono',monospace;}
+
+.section-title{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2);margin-bottom:10px;margin-top:18px;display:flex;align-items:center;gap:10px;}
+.section-title:first-child{margin-top:0;}
+.section-title::after{content:'';flex:1;height:1px;background:var(--border);}
+
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:18px;}
+.table-toolbar{display:flex;align-items:center;justify-content:space-between;padding:11px 15px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:8px;}
+.table-toolbar-title{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted2);}
+.toolbar-actions{display:flex;gap:7px;flex-wrap:wrap;}
+.add-btn{background:var(--cyan);color:#000;border:none;border-radius:5px;padding:5px 11px;font-size:10px;font-weight:700;font-family:'DM Mono',monospace;letter-spacing:1px;cursor:pointer;transition:opacity 0.2s;white-space:nowrap;}
+.add-btn:hover{opacity:0.85;}.add-btn.red-btn{background:var(--red);color:#fff;}.add-btn.green-btn{background:var(--green);}.add-btn.ghost{background:none;border:1px solid var(--border2);color:var(--muted2);}
+.add-btn.ghost:hover{color:var(--text);border-color:var(--cyan);}
+table{width:100%;border-collapse:collapse;}
+thead th{padding:8px 13px;text-align:left;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);font-family:'DM Mono',monospace;background:var(--surface2);border-bottom:1px solid var(--border);white-space:nowrap;}
+tbody td{padding:9px 13px;font-size:12px;border-bottom:1px solid var(--border);font-family:'DM Mono',monospace;vertical-align:middle;}
+tbody tr:last-child td{border-bottom:none;}tbody tr:hover{background:rgba(0,212,232,0.02);}
+.del-btn{background:none;border:1px solid var(--border2);color:var(--muted2);border-radius:4px;padding:2px 7px;font-size:10px;cursor:pointer;font-family:'DM Mono',monospace;transition:all 0.15s;}
+.del-btn:hover{border-color:var(--red);color:var(--red);}
+.note-text{color:var(--muted2);font-size:10px;font-style:italic;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cat-pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:9px;font-weight:700;letter-spacing:0.5px;text-transform:uppercase;}
+.cat-account{background:rgba(0,212,232,0.12);color:var(--cyan);}.cat-mentorship{background:rgba(179,136,255,0.12);color:var(--purple);}.cat-other{background:rgba(255,171,0,0.12);color:var(--warn);}
+.status-pass{background:rgba(0,230,118,0.12);color:var(--green);}.status-fail{background:rgba(255,61,90,0.12);color:var(--red);}
+
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.82);z-index:100;align-items:center;justify-content:center;padding:20px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:12px;padding:24px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;}
+.modal-title{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:1.5px;color:var(--cyan);margin-bottom:16px;}
+.form-group{margin-bottom:12px;}
+.form-label{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted2);display:block;margin-bottom:5px;}
+.form-input,.form-select,.form-textarea{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:6px;padding:8px 11px;font-size:13px;font-family:'DM Mono',monospace;color:var(--text);outline:none;transition:border-color 0.2s;}
+.form-input:focus,.form-select:focus,.form-textarea:focus{border-color:var(--cyan);}
+.form-select option{background:var(--surface2);}
+.form-textarea{resize:vertical;min-height:55px;}
+.modal-actions{display:flex;gap:10px;margin-top:16px;justify-content:flex-end;}
+.modal-cancel{background:none;border:1px solid var(--border2);color:var(--muted2);border-radius:6px;padding:7px 15px;font-size:11px;font-family:'DM Mono',monospace;cursor:pointer;}
+.modal-cancel:hover{color:var(--text);}
+.modal-save{background:var(--cyan);color:#000;border:none;border-radius:6px;padding:7px 17px;font-size:11px;font-weight:700;font-family:'DM Mono',monospace;cursor:pointer;}
+.modal-save.green{background:var(--green);}.modal-save.purple{background:var(--purple);}
+
+.summary-bar{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px;}
+.summary-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;}
+.summary-row:last-child{border-bottom:none;padding-bottom:0;}.summary-row:first-child{padding-top:0;}
+.summary-key{color:var(--muted2);font-family:'DM Mono',monospace;font-size:11px;}
+.summary-val{font-family:'DM Mono',monospace;font-weight:500;}
+.divider-row{border-top:2px solid var(--border2)!important;}
+.divider-row .summary-key{color:var(--text);font-weight:600;}
+.divider-row .summary-val{font-size:15px;}
+.empty-state{padding:26px;text-align:center;font-family:'DM Mono',monospace;font-size:12px;color:var(--muted);}
+
+.chart-wrap{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px;}
+.chart-title{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2);margin-bottom:12px;}
+.bar-chart{display:flex;flex-direction:column;gap:7px;}
+.bar-row{display:flex;align-items:center;gap:10px;}
+.bar-label{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);width:80px;flex-shrink:0;text-align:right;}
+.bar-track{flex:1;height:12px;background:var(--surface2);border-radius:3px;overflow:hidden;}
+.bar-fill{height:100%;border-radius:3px;transition:width 0.5s ease;}
+.bar-val{font-family:'DM Mono',monospace;font-size:10px;width:65px;flex-shrink:0;}
+
+.sim-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px;}
+.sim-box-title{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2);margin-bottom:11px;}
+.slider-row{display:flex;align-items:center;gap:12px;margin-bottom:6px;}
+.slider-lbl{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2);width:80px;flex-shrink:0;}
+input[type=range]{flex:1;height:3px;appearance:none;background:var(--border2);border-radius:2px;outline:none;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;background:var(--cyan);cursor:pointer;box-shadow:0 0 6px var(--cyan);}
+.slider-val{font-family:'DM Mono',monospace;font-weight:500;color:var(--cyan);width:85px;text-align:right;font-size:12px;flex-shrink:0;}
+.sim-results{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:7px;margin-top:11px;}
+.sim-card{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:9px;}
+.sim-card .sl{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:4px;}
+.sim-card .sv{font-family:'DM Mono',monospace;font-size:12px;font-weight:500;}
+.progress-wrap{margin-top:11px;}
+.progress-label{display:flex;justify-content:space-between;font-size:10px;font-family:'DM Mono',monospace;color:var(--muted);margin-bottom:4px;}
+.progress-bar{height:4px;background:var(--border);border-radius:3px;overflow:hidden;}
+.progress-fill{height:100%;border-radius:3px;transition:width 0.3s,background 0.3s;background:var(--cyan);}
+
+.tax-alert{background:rgba(255,171,0,0.06);border:1px solid rgba(255,171,0,0.3);border-radius:10px;padding:13px 16px;margin-bottom:14px;font-size:12px;line-height:1.7;color:#c8b080;}
+.tax-alert strong{color:var(--warn);}.tax-alert a{color:var(--cyan);}
+.pot-box{background:linear-gradient(135deg,rgba(0,230,118,0.08),rgba(0,212,232,0.05));border:1px solid rgba(0,230,118,0.25);border-radius:10px;padding:16px;margin-bottom:14px;}
+.pot-title{font-family:'DM Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--green);margin-bottom:11px;}
+.pot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;}
+.pot-item{background:rgba(0,0,0,0.2);border-radius:8px;padding:11px;}
+[data-theme="light"] .pot-item{background:rgba(0,0,0,0.05);}
+.pot-item-label{font-family:'DM Mono',monospace;font-size:9px;letter-spacing:1px;color:var(--muted2);text-transform:uppercase;margin-bottom:4px;}
+.pot-item-val{font-family:'DM Mono',monospace;font-size:15px;font-weight:500;}
+
+.goal-item{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:9px;}
+.goal-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:9px;}
+.goal-name{font-weight:600;font-size:13px;}
+.goal-meta{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2);margin-top:2px;}
+.goal-bar-track{height:7px;background:var(--surface2);border-radius:4px;overflow:hidden;}
+.goal-bar-fill{height:100%;border-radius:4px;transition:width 0.5s;}
+.goal-stats{display:flex;justify-content:space-between;font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2);margin-top:4px;}
+
+.account-item{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:9px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+.account-firm{font-weight:700;font-size:14px;min-width:110px;}
+.account-meta{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2);}
+.account-stats{display:flex;gap:16px;flex-wrap:wrap;margin-left:auto;}
+.account-stat-label{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.account-stat-val{font-family:'DM Mono',monospace;font-size:13px;font-weight:500;margin-top:2px;}
+
+.hitrate-display{display:flex;align-items:center;gap:18px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:14px;flex-wrap:wrap;}
+.hitrate-circle{width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-direction:column;flex-shrink:0;border:3px solid var(--green);}
+.hitrate-pct{font-family:'Bebas Neue',sans-serif;font-size:24px;color:var(--green);}
+.hitrate-label{font-family:'DM Mono',monospace;font-size:8px;color:var(--muted2);letter-spacing:1px;}
+.hitrate-stats{display:flex;gap:18px;flex-wrap:wrap;}
+.hitrate-stat-val{font-family:'DM Mono',monospace;font-size:17px;font-weight:500;}
+.hitrate-stat-lbl{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);}
+
+.split-result{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+.split-card{border-radius:8px;padding:13px;text-align:center;}
+.split-card.yours{background:rgba(0,230,118,0.1);border:1px solid rgba(0,230,118,0.3);}
+.split-card.firms{background:rgba(255,61,90,0.08);border:1px solid rgba(255,61,90,0.2);}
+.split-card-label{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px;}
+.split-card-val{font-family:'DM Mono',monospace;font-size:20px;font-weight:500;}
+
+.converter-grid{display:grid;grid-template-columns:1fr auto 1fr;gap:11px;align-items:center;margin-top:12px;}
+.conv-input-wrap{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:11px;}
+.conv-label{font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:5px;}
+.conv-input{width:100%;background:none;border:none;font-family:'DM Mono',monospace;font-size:16px;font-weight:500;color:var(--text);outline:none;}
+.conv-arrow{text-align:center;font-size:18px;color:var(--muted2);}
+.conv-rate{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted);text-align:center;margin-top:9px;}
+
+.timeline-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;margin-bottom:14px;}
+.tl-item{display:flex;gap:13px;padding:11px 0;border-bottom:1px solid var(--border);}
+.tl-item:last-child{border-bottom:none;padding-bottom:0;}.tl-item:first-child{padding-top:0;}
+.tl-dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;margin-top:5px;}
+.tl-dot.green{background:var(--green);box-shadow:0 0 6px var(--green);}.tl-dot.warn{background:var(--warn);box-shadow:0 0 6px var(--warn);}.tl-dot.red{background:var(--red);box-shadow:0 0 6px var(--red);}.tl-dot.cyan{background:var(--cyan);box-shadow:0 0 6px var(--cyan);}
+.tl-date{font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2);letter-spacing:1px;margin-bottom:2px;}
+.tl-title{font-weight:600;font-size:12px;margin-bottom:2px;}
+.tl-desc{font-size:11px;color:var(--muted2);line-height:1.6;}
+
+.lock-banner{background:var(--surface);border:1px solid var(--green);border-radius:10px;padding:11px 15px;margin-bottom:14px;display:flex;align-items:center;gap:11px;font-size:12px;}
+.lock-text strong{color:var(--green);}
+
+@media print{.sticky-bar,.tabs,.add-btn,.del-btn,.top-btn,.modal-overlay,#auth-screen,.loading-overlay{display:none!important;}.panel{display:block!important;}.wrapper{padding:10px;}}
+@media(max-width:560px){thead th,tbody td{padding:6px 8px;font-size:10px;}.tab{padding:6px 9px;font-size:9px;}.converter-grid{grid-template-columns:1fr;}.conv-arrow{transform:rotate(90deg);}}
+</style>
+</head>
+<body>
+
+<!-- AUTH SCREEN -->
+<div id="auth-screen">
+  <div class="auth-box">
+    <div class="auth-logo">PROP <span>COMMAND</span></div>
+    <div class="auth-sub">Trading Finance Dashboard</div>
+    <div class="auth-tabs">
+      <div class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">Login</div>
+      <div class="auth-tab" id="tab-signup" onclick="switchAuthTab('signup')">Sign Up</div>
+    </div>
+    <div id="login-form">
+      <div class="auth-form-group"><label class="auth-label">Email</label><input class="auth-input" type="email" id="login-email" placeholder="your@email.com"></div>
+      <div class="auth-form-group"><label class="auth-label">Password</label><input class="auth-input" type="password" id="login-password" placeholder="••••••••"></div>
+      <button class="auth-btn" onclick="doLogin()">Login →</button>
+    </div>
+    <div id="signup-form" style="display:none">
+      <div class="auth-form-group"><label class="auth-label">Email</label><input class="auth-input" type="email" id="signup-email" placeholder="your@email.com"></div>
+      <div class="auth-form-group"><label class="auth-label">Password (min 6 chars)</label><input class="auth-input" type="password" id="signup-password" placeholder="••••••••"></div>
+      <button class="auth-btn" onclick="doSignup()">Create Account →</button>
+    </div>
+    <div class="auth-error" id="auth-error"></div>
+    <div class="auth-success" id="auth-success"></div>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div class="loading-overlay" id="loading">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loading-text">Loading your data...</div>
+</div>
+
+<!-- STICKY BAR -->
+<div class="sticky-bar" id="sticky-bar">
+  <div class="sticky-item"><div class="sticky-label">Total Spent</div><div class="sticky-value sv-red" id="s-exp">—</div></div>
+  <div class="sticky-sep"></div>
+  <div class="sticky-item"><div class="sticky-label">Withdrawn</div><div class="sticky-value sv-green" id="s-with">—</div></div>
+  <div class="sticky-sep"></div>
+  <div class="sticky-item"><div class="sticky-label">Net P&L</div><div class="sticky-value" id="s-net">—</div></div>
+  <div class="sticky-sep"></div>
+  <div class="sticky-item"><div class="sticky-label">Tax Pot</div><div class="sticky-value sv-warn" id="s-tax">—</div></div>
+  <div class="sticky-sep"></div>
+  <div class="sticky-item"><div class="sticky-label">MLL</div><div class="sticky-value sv-green">LOCKED $50,100</div></div>
+  <div class="sticky-right">
+    <div class="user-badge" id="user-badge">—</div>
+    <button class="top-btn" onclick="toggleTheme()" id="theme-btn">☀️ Light</button>
+    <button class="top-btn" onclick="exportCSV()">📤 CSV</button>
+    <button class="top-btn" onclick="window.print()">🖨 Print</button>
+    <button class="top-btn" onclick="doLogout()" style="color:var(--red)">Sign Out</button>
+  </div>
+</div>
+
+<div class="wrapper">
+  <div class="top-header">
+    <div>
+      <div class="brand-title">PROP <span>COMMAND</span></div>
+      <div class="brand-sub">Trading Finance Dashboard · GBP (£) · Tax Year 2025/26</div>
+    </div>
+    <div style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);text-align:right;padding-top:4px;" id="last-updated"></div>
+  </div>
+
+  <div class="deadline-badges" id="deadline-badges"></div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('summary',this)">📊 Summary</div>
+    <div class="tab" onclick="switchTab('expenses',this)">💸 Expenses</div>
+    <div class="tab" onclick="switchTab('withdrawals',this)">💰 Withdrawals</div>
+    <div class="tab" onclick="switchTab('tax',this)">🧾 Tax</div>
+    <div class="tab" onclick="switchTab('accounts',this)">🏦 Accounts</div>
+    <div class="tab" onclick="switchTab('challenges',this)">🎯 Challenges</div>
+    <div class="tab" onclick="switchTab('goals',this)">📈 Goals</div>
+    <div class="tab" onclick="switchTab('drawdown',this)">📉 Drawdown</div>
+  </div>
+
+  <div class="panel active" id="panel-summary">
+    <div class="stat-grid" id="summary-stats"></div>
+    <div class="section-title">Net P&L Breakdown</div>
+    <div class="summary-bar" id="summary-breakdown"></div>
+    <div class="section-title">Monthly Overview</div>
+    <div class="chart-wrap"><div class="chart-title">Expenses vs Withdrawals by Month</div><div id="monthly-chart"></div></div>
+    <div class="section-title">Expenses by Category</div>
+    <div class="chart-wrap"><div class="chart-title">Category Breakdown</div><div id="cat-chart"></div></div>
+  </div>
+
+  <div class="panel" id="panel-expenses">
+    <div class="stat-grid" id="exp-stats"></div>
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <div class="table-toolbar-title">💸 All Expenses</div>
+        <button class="add-btn red-btn" onclick="openModal('expense')">+ Add Expense</button>
+      </div>
+      <table><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th>Notes</th><th></th></tr></thead>
+      <tbody id="exp-tbody"></tbody></table>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-withdrawals">
+    <div class="stat-grid" id="with-stats"></div>
+    <div class="section-title">Payout Split Calculator</div>
+    <div class="sim-box">
+      <div class="sim-box-title">Calculate your cut from a gross payout</div>
+      <div class="slider-row"><div class="slider-lbl">Gross Payout</div><input type="range" id="split-slider" min="100" max="10000" step="50" value="1800" oninput="updateSplit()"><div class="slider-val" id="split-slider-val">£1,800</div></div>
+      <div class="slider-row"><div class="slider-lbl">Your Split %</div><input type="range" id="split-pct-slider" min="50" max="100" step="5" value="80" oninput="updateSplit()"><div class="slider-val" id="split-pct-val">80%</div></div>
+      <div class="split-result">
+        <div class="split-card yours"><div class="split-card-label">Your Take</div><div class="split-card-val sv-green" id="split-yours">—</div></div>
+        <div class="split-card firms"><div class="split-card-label">Firm's Cut</div><div class="split-card-val sv-red" id="split-firm">—</div></div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <div class="table-toolbar-title">💰 All Withdrawals</div>
+        <button class="add-btn green-btn" onclick="openModal('withdrawal')">+ Add Withdrawal</button>
+      </div>
+      <table><thead><tr><th>Date</th><th>Prop Firm</th><th>Gross</th><th>Your Cut</th><th>Notes</th><th></th></tr></thead>
+      <tbody id="with-tbody"></tbody></table>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-tax">
+    <div class="tax-alert">⚠️ <strong>Action required:</strong> Your prop income exceeds £1,000 this tax year. You <strong>must register for Self Assessment</strong> by 5 October 2026. Estimates assume Band 5 salary ~£35,000. Always verify with an accountant. <a href="https://www.gov.uk/register-for-self-assessment" target="_blank">Register at GOV.UK →</a></div>
+    <div class="section-title">Your Tax Position — 2025/26</div>
+    <div class="stat-grid" id="tax-stats"></div>
+    <div class="section-title">💰 Tax Savings Pot</div>
+    <div class="pot-box" id="tax-pot"></div>
+    <div class="section-title">Simulate Future Withdrawals</div>
+    <div class="sim-box">
+      <div class="sim-box-title">Drag to model different total payout amounts</div>
+      <div class="slider-row"><div class="slider-lbl">Total Payouts</div><input type="range" id="tax-slider" min="0" max="25000" step="100" value="1800" oninput="updateTaxSim(this.value)"><div class="slider-val" id="tax-slider-val">£1,800</div></div>
+      <div class="sim-results" id="tax-sim-cards"></div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Prop income toward higher rate threshold</span><span id="tax-bar-pct">0%</span></div>
+        <div class="progress-bar"><div class="progress-fill" id="tax-bar" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="section-title">Full Tax Breakdown</div><div class="summary-bar" id="tax-breakdown"></div>
+    <div class="section-title">Deductible Expenses</div><div class="summary-bar" id="tax-deductions"></div>
+    <div class="section-title">Class 4 NI</div><div class="summary-bar" id="ni-breakdown"></div>
+    <div class="section-title">Key Deadlines</div><div class="timeline-box" id="tax-timeline"></div>
+  </div>
+
+  <div class="panel" id="panel-accounts">
+    <div class="stat-grid" id="acc-stats"></div>
+    <div class="section-title">Funded Accounts</div>
+    <div id="acc-list"></div>
+    <button class="add-btn" style="margin-bottom:14px" onclick="openModal('account')">+ Add Account</button>
+  </div>
+
+  <div class="panel" id="panel-challenges">
+    <div class="hitrate-display" id="hitrate-display"></div>
+    <div class="table-wrap">
+      <div class="table-toolbar">
+        <div class="table-toolbar-title">🎯 Challenge Log</div>
+        <button class="add-btn" style="background:var(--purple)" onclick="openModal('challenge')">+ Log Challenge</button>
+      </div>
+      <table><thead><tr><th>Date</th><th>Firm</th><th>Size</th><th>Cost</th><th>Result</th><th>Notes</th><th></th></tr></thead>
+      <tbody id="chal-tbody"></tbody></table>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-goals">
+    <div class="section-title">Profit Targets</div>
+    <div id="goals-list"></div>
+    <button class="add-btn green-btn" style="margin-bottom:18px" onclick="openModal('goal')">+ Add Goal</button>
+    <div class="section-title">USD ↔ GBP Converter</div>
+    <div class="sim-box">
+      <div class="sim-box-title">Adjust rate manually — enter either currency</div>
+      <div class="slider-row"><div class="slider-lbl">GBP/USD Rate</div><input type="range" id="fx-rate-slider" min="1.15" max="1.45" step="0.01" value="1.27" oninput="updateFX()"><div class="slider-val" id="fx-rate-val">1.27</div></div>
+      <div class="converter-grid">
+        <div class="conv-input-wrap"><div class="conv-label">USD $</div><input class="conv-input" type="number" id="usd-input" placeholder="0.00" oninput="convertUSDtoGBP()" value="52799.90"></div>
+        <div class="conv-arrow">⇄</div>
+        <div class="conv-input-wrap"><div class="conv-label">GBP £</div><input class="conv-input" type="number" id="gbp-input" placeholder="0.00" oninput="convertGBPtoUSD()"></div>
+      </div>
+      <div class="conv-rate" id="conv-rate-display"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-drawdown">
+    <div class="stat-grid" id="dd-stats"></div>
+    <div class="lock-banner">
+      <div style="font-size:20px;flex-shrink:0">🔒</div>
+      <div class="lock-text"><strong>MLL LOCKED AT $50,100</strong> — EOD close of $52,799.90 passed the $52,100 lock trigger. Floor is permanently set. Cannot be liquidated below $50,100.</div>
+    </div>
+    <div class="sim-box">
+      <div class="sim-box-title">⚡ Simulate Future Balance</div>
+      <div class="slider-row"><div class="slider-lbl">Net Profit</div><input type="range" id="dd-slider" min="0" max="10000" step="50" value="2799.90" oninput="updateDDSim(this.value)"><div class="slider-val" id="dd-slider-val">$2,799.90</div></div>
+      <div class="sim-results">
+        <div class="sim-card"><div class="sl">Balance</div><div class="sv sv-cyan" id="sim-bal">—</div></div>
+        <div class="sim-card"><div class="sl">MLL Floor</div><div class="sv sv-red" id="sim-mll">—</div></div>
+        <div class="sim-card"><div class="sl">Buffer</div><div class="sv" id="sim-buf">—</div></div>
+        <div class="sim-card"><div class="sl">Status</div><div class="sv" id="sim-stat">—</div></div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-label"><span>Progress to MLL Lock ($52,100)</span><span id="dd-bar-pct">100%</span></div>
+        <div class="progress-bar"><div class="progress-fill" id="dd-bar" style="width:100%;background:var(--green)"></div></div>
+      </div>
+    </div>
+    <div class="section-title">Milestone Reference</div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Net Profit</th><th>Balance</th><th>MLL Floor</th><th>Buffer</th><th>Status</th></tr></thead>
+      <tbody id="dd-ref"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="expense-modal">
+  <div class="modal"><div class="modal-title">ADD EXPENSE</div>
+    <div class="form-group"><label class="form-label">Date</label><input type="date" class="form-input" id="exp-date"></div>
+    <div class="form-group"><label class="form-label">Description</label><input type="text" class="form-input" id="exp-desc" placeholder="e.g. Lucid 50K"></div>
+    <div class="form-group"><label class="form-label">Category</label><select class="form-select" id="exp-cat"><option value="account">Prop Account</option><option value="mentorship">Mentorship</option><option value="other">Other</option></select></div>
+    <div class="form-group"><label class="form-label">Amount (£)</label><input type="number" class="form-input" id="exp-amount" placeholder="0.00" step="0.01"></div>
+    <div class="form-group"><label class="form-label">Notes (optional)</label><textarea class="form-textarea" id="exp-notes" placeholder="Any details..."></textarea></div>
+    <div class="modal-actions"><button class="modal-cancel" onclick="closeModal('expense')">Cancel</button><button class="modal-save" onclick="saveExpense()">Save</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="withdrawal-modal">
+  <div class="modal"><div class="modal-title">ADD WITHDRAWAL</div>
+    <div class="form-group"><label class="form-label">Date</label><input type="date" class="form-input" id="with-date"></div>
+    <div class="form-group"><label class="form-label">Prop Firm</label><input type="text" class="form-input" id="with-firm" placeholder="e.g. Lucid"></div>
+    <div class="form-group"><label class="form-label">Gross Amount (£)</label><input type="number" class="form-input" id="with-gross" placeholder="0.00" step="0.01"></div>
+    <div class="form-group"><label class="form-label">Your Split %</label><input type="number" class="form-input" id="with-split" placeholder="80" value="80" min="1" max="100"></div>
+    <div class="form-group"><label class="form-label">Notes (optional)</label><textarea class="form-textarea" id="with-notes"></textarea></div>
+    <div class="modal-actions"><button class="modal-cancel" onclick="closeModal('withdrawal')">Cancel</button><button class="modal-save green" onclick="saveWithdrawal()">Save</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="account-modal">
+  <div class="modal"><div class="modal-title">ADD ACCOUNT</div>
+    <div class="form-group"><label class="form-label">Prop Firm</label><input type="text" class="form-input" id="acc-firm" placeholder="e.g. LucidFlex"></div>
+    <div class="form-group"><label class="form-label">Account Type / Size</label><input type="text" class="form-input" id="acc-type" placeholder="e.g. 50K Funded"></div>
+    <div class="form-group"><label class="form-label">Status</label><select class="form-select" id="acc-status"><option value="active">Active / Funded</option><option value="challenge">In Challenge</option><option value="breached">Breached</option><option value="withdrawn">Withdrawn</option></select></div>
+    <div class="form-group"><label class="form-label">Current Balance ($)</label><input type="number" class="form-input" id="acc-balance" placeholder="0.00" step="0.01"></div>
+    <div class="form-group"><label class="form-label">MLL Floor ($)</label><input type="number" class="form-input" id="acc-mll" placeholder="0.00" step="0.01"></div>
+    <div class="form-group"><label class="form-label">Notes (optional)</label><textarea class="form-textarea" id="acc-notes"></textarea></div>
+    <div class="modal-actions"><button class="modal-cancel" onclick="closeModal('account')">Cancel</button><button class="modal-save" onclick="saveAccount()">Save</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="challenge-modal">
+  <div class="modal"><div class="modal-title">LOG CHALLENGE</div>
+    <div class="form-group"><label class="form-label">Date</label><input type="date" class="form-input" id="chal-date"></div>
+    <div class="form-group"><label class="form-label">Prop Firm</label><input type="text" class="form-input" id="chal-firm" placeholder="e.g. Lucid"></div>
+    <div class="form-group"><label class="form-label">Account Size</label><input type="text" class="form-input" id="chal-size" placeholder="e.g. 50K"></div>
+    <div class="form-group"><label class="form-label">Cost (£)</label><input type="number" class="form-input" id="chal-cost" placeholder="0.00" step="0.01"></div>
+    <div class="form-group"><label class="form-label">Result</label><select class="form-select" id="chal-result"><option value="pass">✅ Pass</option><option value="fail">❌ Fail</option><option value="pending">⏳ Pending</option></select></div>
+    <div class="form-group"><label class="form-label">Notes (optional)</label><textarea class="form-textarea" id="chal-notes"></textarea></div>
+    <div class="modal-actions"><button class="modal-cancel" onclick="closeModal('challenge')">Cancel</button><button class="modal-save" style="background:var(--purple)" onclick="saveChallenge()">Save</button></div>
+  </div>
+</div>
+<div class="modal-overlay" id="goal-modal">
+  <div class="modal"><div class="modal-title">ADD GOAL</div>
+    <div class="form-group"><label class="form-label">Goal Name</label><input type="text" class="form-input" id="goal-name" placeholder="e.g. Monthly Withdrawal Target"></div>
+    <div class="form-group"><label class="form-label">Target Amount (£)</label><input type="number" class="form-input" id="goal-target" placeholder="0.00" step="0.01"></div>
+    <div class="form-group"><label class="form-label">Period</label><select class="form-select" id="goal-period"><option value="monthly">Monthly</option><option value="yearly">Yearly</option><option value="total">All Time</option></select></div>
+    <div class="modal-actions"><button class="modal-cancel" onclick="closeModal('goal')">Cancel</button><button class="modal-save green" onclick="saveGoal()">Save</button></div>
+  </div>
+</div>
+
+<script>
+// ── SUPABASE ──────────────────────────────────────────────────────────────────
+const SUPA_URL = 'https://ouoacjtdeofsglezretb.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im91b2FjanRkZW9mc2dsZXpyZXRiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI2NDgyMjMsImV4cCI6MjA4ODIyNDIyM30.7tfxf3KdJUj-0QIcDZtWx5ASXoAGLjn99ORMWdAjVRg';
+const sb = supabase.createClient(SUPA_URL, SUPA_KEY);
+
+let currentUser = null;
+let expenses=[], withdrawals=[], accounts=[], challenges=[], goals=[];
+
+// ── AUTH ──────────────────────────────────────────────────────────────────────
+function switchAuthTab(t){
+  document.getElementById('tab-login').classList.toggle('active',t==='login');
+  document.getElementById('tab-signup').classList.toggle('active',t==='signup');
+  document.getElementById('login-form').style.display=t==='login'?'block':'none';
+  document.getElementById('signup-form').style.display=t==='signup'?'block':'none';
+  document.getElementById('auth-error').style.display='none';
+  document.getElementById('auth-success').style.display='none';
+}
+
+function showAuthError(msg){const el=document.getElementById('auth-error');el.textContent=msg;el.style.display='block';document.getElementById('auth-success').style.display='none';}
+function showAuthSuccess(msg){const el=document.getElementById('auth-success');el.textContent=msg;el.style.display='block';document.getElementById('auth-error').style.display='none';}
+
+async function doLogin(){
+  const email=document.getElementById('login-email').value.trim();
+  const password=document.getElementById('login-password').value;
+  if(!email||!password){showAuthError('Please enter email and password.');return;}
+  showLoading('Signing in...');
+  const{error}=await sb.auth.signInWithPassword({email,password});
+  hideLoading();
+  if(error)showAuthError(error.message);
+}
+
+async function doSignup(){
+  const email=document.getElementById('signup-email').value.trim();
+  const password=document.getElementById('signup-password').value;
+  if(!email||!password){showAuthError('Please fill all fields.');return;}
+  if(password.length<6){showAuthError('Password must be at least 6 characters.');return;}
+  showLoading('Creating account...');
+  const{error}=await sb.auth.signUp({email,password});
+  hideLoading();
+  if(error)showAuthError(error.message);
+  else showAuthSuccess('Account created! Check your email to confirm, then log in.');
+}
+
+async function doLogout(){
+  await sb.auth.signOut();
+  location.reload();
+}
+
+// ── LOADING ───────────────────────────────────────────────────────────────────
+function showLoading(msg='Loading...'){const o=document.getElementById('loading');o.classList.add('show');document.getElementById('loading-text').textContent=msg;}
+function hideLoading(){document.getElementById('loading').classList.remove('show');}
+
+// ── DATA LOADING ──────────────────────────────────────────────────────────────
+async function loadAllData(){
+  showLoading('Loading your data...');
+  const uid=currentUser.id;
+  const[e,w,a,c,g]=await Promise.all([
+    sb.from('expenses').select('*').eq('user_id',uid).order('date',{ascending:false}),
+    sb.from('withdrawals').select('*').eq('user_id',uid).order('date',{ascending:false}),
+    sb.from('accounts').select('*').eq('user_id',uid),
+    sb.from('challenges').select('*').eq('user_id',uid).order('date',{ascending:false}),
+    sb.from('goals').select('*').eq('user_id',uid),
+  ]);
+  expenses=e.data||[];
+  withdrawals=w.data||[];
+  accounts=a.data||[];
+  challenges=c.data||[];
+  goals=g.data||[];
+  hideLoading();
+  render();
+}
+
+// ── AUTH STATE ────────────────────────────────────────────────────────────────
+sb.auth.onAuthStateChange(async(event,session)=>{
+  if(session?.user){
+    currentUser=session.user;
+    document.getElementById('auth-screen').style.display='none';
+    document.getElementById('user-badge').textContent=currentUser.email;
+    await loadAllData();
+  } else {
+    currentUser=null;
+    document.getElementById('auth-screen').style.display='flex';
+  }
+});
+
+// ── TAX ───────────────────────────────────────────────────────────────────────
+const NHS=35000,PA=12570,BRT=50270,BR=0.20,HR=0.40,NI_LOW=12570,NI_HIGH=50270,NI_MAIN=0.06,NI_UP=0.02;
+function calcTax(gross,ded){
+  const profit=Math.max(0,gross-ded);
+  const nhsTaxable=Math.max(0,NHS-PA),nhsBasic=Math.min(nhsTaxable,BRT-PA),nhsHigher=Math.max(0,nhsTaxable-(BRT-PA));
+  const nhsTax=nhsBasic*BR+nhsHigher*HR;
+  const totTaxable=Math.max(0,NHS+profit-PA),totBasic=Math.min(totTaxable,BRT-PA),totHigher=Math.max(0,totTaxable-(BRT-PA));
+  const propTax=Math.max(0,totBasic*BR+totHigher*HR-nhsTax);
+  const ni=Math.max(0,Math.max(0,Math.min(profit,NI_HIGH)-NI_LOW)*NI_MAIN+Math.max(0,profit-NI_HIGH)*NI_UP);
+  const basicLeft=Math.max(0,BRT-NHS),at20=Math.min(profit,basicLeft),at40=Math.max(0,profit-basicLeft);
+  return{profit,propTax,ni,effectRate:profit>0?propTax/profit:0,at20,at40,basicLeft};
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+const f=n=>'£'+Math.abs(n).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fd=d=>new Date(d).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+const totExp=()=>expenses.reduce((s,e)=>s+parseFloat(e.amount),0);
+const totWith=()=>withdrawals.reduce((s,w)=>s+parseFloat(w.gross)*(parseFloat(w.split)/100),0);
+const totGross=()=>withdrawals.reduce((s,w)=>s+parseFloat(w.gross),0);
+const byCat=()=>{const c={account:0,mentorship:0,other:0};expenses.forEach(e=>c[e.cat]+=parseFloat(e.amount));return c;};
+const catLabel=c=>({account:'Prop Account',mentorship:'Mentorship',other:'Other'}[c]||c);
+const pill=c=>`<span class="cat-pill cat-${c}">${catLabel(c)}</span>`;
+const statusLabel=s=>({active:'🟢 Active',challenge:'🟡 Challenge',breached:'🔴 Breached',withdrawn:'⚪ Withdrawn'}[s]||s);
+
+function switchTab(name,el){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  el.classList.add('active');
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function render(){
+  renderDeadlines();renderSticky();renderSummary();renderExpenses();renderWithdrawals();
+  renderTax();renderAccounts();renderChallenges();renderGoals();renderDrawdown();
+  updateSplit();updateFX();
+}
+
+function renderSticky(){
+  const exp=totExp(),with_=totWith(),net=with_-exp;
+  const cats=byCat(),tx=calcTax(totGross(),cats.account+cats.mentorship),pot=tx.propTax+tx.ni;
+  document.getElementById('s-exp').textContent=f(exp);
+  document.getElementById('s-with').textContent=f(with_);
+  const sn=document.getElementById('s-net');sn.textContent=(net>=0?'+':'-')+f(Math.abs(net));sn.className='sticky-value '+(net>=0?'sv-green':'sv-red');
+  document.getElementById('s-tax').textContent=f(pot);
+}
+
+function renderDeadlines(){
+  const now=new Date();
+  const dl=[{date:new Date('2026-04-05'),label:'Tax year ends',icon:'📅',type:'ok'},{date:new Date('2026-10-05'),label:'Register Self Assessment',icon:'📝',type:'warn'},{date:new Date('2027-01-31'),label:'File & pay tax',icon:'🚨',type:'urgent'}];
+  document.getElementById('deadline-badges').innerHTML=dl.map(d=>{
+    const days=Math.ceil((d.date-now)/(1000*60*60*24));
+    return`<div class="badge ${days<30?'urgent':days<120?'warn':'ok'}"><div style="font-size:15px">${d.icon}</div><div class="badge-text"><div class="badge-title">${d.label}</div><div class="badge-days">${days>0?days+' days':' Past due'} · ${d.date.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}</div></div></div>`;
+  }).join('');
+}
+
+function renderSummary(){
+  const exp=totExp(),with_=totWith(),net=with_-exp,cats=byCat();
+  document.getElementById('summary-stats').innerHTML=`
+    <div class="stat-card red"><div class="stat-label">Total Spent</div><div class="stat-value sv-red">${f(exp)}</div><div class="stat-sub">${expenses.length} transactions</div></div>
+    <div class="stat-card green"><div class="stat-label">Total Withdrawn</div><div class="stat-value sv-green">${f(with_)}</div><div class="stat-sub">${withdrawals.length} payouts</div></div>
+    <div class="stat-card ${net>=0?'green':'red'}"><div class="stat-label">Net P&L</div><div class="stat-value ${net>=0?'sv-green':'sv-red'}">${net>=0?'+':'-'}${f(Math.abs(net))}</div><div class="stat-sub">${net>=0?'In profit':'In deficit'}</div></div>
+    <div class="stat-card warn"><div class="stat-label">To Break Even</div><div class="stat-value sv-warn">${f(Math.max(0,exp-with_))}</div><div class="stat-sub">More to withdraw</div></div>
+  `;
+  document.getElementById('summary-breakdown').innerHTML=`
+    <div class="summary-row"><span class="summary-key">Total Withdrawn (your cut)</span><span class="summary-val sv-green">+ ${f(with_)}</span></div>
+    <div class="summary-row"><span class="summary-key">Total Expenses</span><span class="summary-val sv-red">− ${f(exp)}</span></div>
+    <div class="summary-row divider-row"><span class="summary-key">Net P&L</span><span class="summary-val ${net>=0?'sv-green':'sv-red'}">${net>=0?'+':'−'} ${f(Math.abs(net))}</span></div>
+  `;
+  const byMonth={};
+  expenses.forEach(e=>{const m=e.date.slice(0,7);byMonth[m]=byMonth[m]||{exp:0,with:0};byMonth[m].exp+=parseFloat(e.amount);});
+  withdrawals.forEach(w=>{const m=w.date.slice(0,7);byMonth[m]=byMonth[m]||{exp:0,with:0};byMonth[m].with+=parseFloat(w.gross)*(parseFloat(w.split)/100);});
+  const months=Object.keys(byMonth).sort(),maxVal=Math.max(...months.map(m=>Math.max(byMonth[m].exp,byMonth[m].with)),1);
+  document.getElementById('monthly-chart').innerHTML=`<div class="bar-chart">`+months.map(m=>{
+    const label=new Date(m+'-01').toLocaleDateString('en-GB',{month:'short',year:'2-digit'});
+    return`<div class="bar-row"><div class="bar-label">${label}</div><div style="flex:1;display:flex;flex-direction:column;gap:3px">
+      <div class="bar-track"><div class="bar-fill" style="width:${(byMonth[m].exp/maxVal)*100}%;background:var(--red)"></div></div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(byMonth[m].with/maxVal)*100}%;background:var(--green)"></div></div>
+    </div><div class="bar-val sv-red" style="font-size:9px">${f(byMonth[m].exp)}</div></div>`;
+  }).join('')+`</div><div style="display:flex;gap:14px;margin-top:8px;font-family:'DM Mono',monospace;font-size:9px;color:var(--muted2)"><span style="color:var(--red)">■ Expenses</span><span style="color:var(--green)">■ Withdrawals</span></div>`;
+  const maxCat=Math.max(...Object.values(cats),1);
+  document.getElementById('cat-chart').innerHTML=`<div class="bar-chart">`+Object.entries(cats).map(([c,a])=>`<div class="bar-row">
+    <div class="bar-label">${catLabel(c)}</div>
+    <div class="bar-track"><div class="bar-fill" style="width:${(a/maxCat)*100}%;background:${c==='account'?'var(--cyan)':c==='mentorship'?'var(--purple)':'var(--warn)'}"></div></div>
+    <div class="bar-val">${f(a)}</div>
+  </div>`).join('')+`</div>`;
+}
+
+function renderExpenses(){
+  const exp=totExp(),cats=byCat();
+  document.getElementById('exp-stats').innerHTML=`
+    <div class="stat-card red"><div class="stat-label">Total</div><div class="stat-value sv-red">${f(exp)}</div><div class="stat-sub">${expenses.length} entries</div></div>
+    <div class="stat-card"><div class="stat-label">Accounts</div><div class="stat-value sv-cyan">${f(cats.account)}</div></div>
+    <div class="stat-card purple"><div class="stat-label">Mentorship</div><div class="stat-value sv-purple">${f(cats.mentorship)}</div></div>
+    <div class="stat-card warn"><div class="stat-label">Other</div><div class="stat-value sv-warn">${f(cats.other)}</div></div>
+  `;
+  document.getElementById('exp-tbody').innerHTML=expenses.length?expenses.map(e=>`<tr>
+    <td style="color:var(--muted2)">${fd(e.date)}</td><td>${e.description}</td><td>${pill(e.cat)}</td>
+    <td class="sv-red">− ${f(e.amount)}</td><td><span class="note-text">${e.notes||'—'}</span></td>
+    <td><button class="del-btn" onclick="delRow('expenses','${e.id}')">✕</button></td>
+  </tr>`).join(''):'<tr><td colspan="6"><div class="empty-state">No expenses yet</div></td></tr>';
+}
+
+function renderWithdrawals(){
+  const with_=totWith(),exp=totExp(),gross=totGross();
+  document.getElementById('with-stats').innerHTML=`
+    <div class="stat-card green"><div class="stat-label">Your Cut</div><div class="stat-value sv-green">${f(with_)}</div><div class="stat-sub">${withdrawals.length} payouts</div></div>
+    <div class="stat-card"><div class="stat-label">Gross Total</div><div class="stat-value sv-cyan">${f(gross)}</div></div>
+    <div class="stat-card ${with_>=exp?'green':'warn'}"><div class="stat-label">vs Expenses</div><div class="stat-value ${with_>=exp?'sv-green':'sv-warn'}">${with_>=exp?'+':'-'}${f(Math.abs(with_-exp))}</div></div>
+    <div class="stat-card"><div class="stat-label">To Break Even</div><div class="stat-value sv-cyan">${f(Math.max(0,exp-with_))}</div></div>
+  `;
+  document.getElementById('with-tbody').innerHTML=withdrawals.length?withdrawals.map(w=>{
+    const cut=parseFloat(w.gross)*(parseFloat(w.split)/100);
+    return`<tr><td style="color:var(--muted2)">${fd(w.date)}</td><td>${w.firm}</td>
+      <td class="sv-cyan">${f(w.gross)}</td>
+      <td class="sv-green">+ ${f(cut)} <span style="color:var(--muted);font-size:9px">(${w.split}%)</span></td>
+      <td><span class="note-text">${w.notes||'—'}</span></td>
+      <td><button class="del-btn" onclick="delRow('withdrawals','${w.id}')">✕</button></td>
+    </tr>`;
+  }).join(''):'<tr><td colspan="6"><div class="empty-state">No withdrawals yet</div></td></tr>';
+}
+
+function updateSplit(){
+  const g=parseFloat(document.getElementById('split-slider').value),pct=parseFloat(document.getElementById('split-pct-slider').value);
+  document.getElementById('split-slider-val').textContent=f(g);document.getElementById('split-pct-val').textContent=pct+'%';
+  document.getElementById('split-yours').textContent=f(g*(pct/100));document.getElementById('split-firm').textContent=f(g*(1-pct/100));
+}
+
+function renderTax(){
+  const gross=totGross(),cats=byCat(),ded=cats.account+cats.mentorship,tx=calcTax(gross,ded),bill=tx.propTax+tx.ni;
+  const setAside=gross>0?Math.ceil((bill/gross)*100):25;
+  document.getElementById('tax-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-label">NHS Salary (Est.)</div><div class="stat-value sv-cyan">${f(NHS)}</div><div class="stat-sub">Band 5 · PAYE</div></div>
+    <div class="stat-card green"><div class="stat-label">Gross Withdrawals</div><div class="stat-value sv-green">${f(gross)}</div></div>
+    <div class="stat-card purple"><div class="stat-label">Deductions</div><div class="stat-value sv-purple">− ${f(ded)}</div></div>
+    <div class="stat-card warn"><div class="stat-label">Taxable Profit</div><div class="stat-value sv-warn">${f(tx.profit)}</div></div>
+    <div class="stat-card red"><div class="stat-label">Income Tax Due</div><div class="stat-value sv-red">${f(tx.propTax)}</div></div>
+    <div class="stat-card red"><div class="stat-label">Class 4 NI Due</div><div class="stat-value sv-red">${f(tx.ni)}</div></div>
+    <div class="stat-card red"><div class="stat-label">Total Bill</div><div class="stat-value sv-red">${f(bill)}</div></div>
+    <div class="stat-card warn"><div class="stat-label">Effective Rate</div><div class="stat-value sv-warn">${(tx.effectRate*100).toFixed(1)}%</div></div>
+  `;
+  document.getElementById('tax-pot').innerHTML=`
+    <div class="pot-title">💰 How Much to Set Aside From Each Payout</div>
+    <div class="pot-grid">
+      <div class="pot-item"><div class="pot-item-label">Est. total tax bill</div><div class="pot-item-val sv-red">${f(bill)}</div></div>
+      <div class="pot-item"><div class="pot-item-label">Set aside rate</div><div class="pot-item-val sv-warn">${setAside}% of each payout</div></div>
+      <div class="pot-item"><div class="pot-item-label">On £1,800 payout</div><div class="pot-item-val sv-warn">${f(1800*(setAside/100))}</div></div>
+      <div class="pot-item"><div class="pot-item-label">Net after tax</div><div class="pot-item-val sv-green">${f(Math.max(0,gross-bill))}</div></div>
+    </div>
+    <div style="font-family:'DM Mono',monospace;font-size:10px;color:var(--muted2);margin-top:10px;">💡 Open a separate savings account and move ${setAside}% of every payout into it the same day.</div>
+  `;
+  document.getElementById('tax-breakdown').innerHTML=`
+    <div class="summary-row"><span class="summary-key">NHS salary (taxed via PAYE)</span><span class="summary-val" style="color:var(--muted2)">${f(NHS)}</span></div>
+    <div class="summary-row"><span class="summary-key">Gross prop withdrawals</span><span class="summary-val sv-green">+ ${f(gross)}</span></div>
+    <div class="summary-row"><span class="summary-key">Less deductible expenses</span><span class="summary-val sv-purple">− ${f(ded)}</span></div>
+    <div class="summary-row"><span class="summary-key">= Taxable prop profit</span><span class="summary-val sv-warn">${f(tx.profit)}</span></div>
+    <div class="summary-row"><span class="summary-key">${f(tx.at20)} @ 20% basic rate</span><span class="summary-val sv-red">− ${f(tx.at20*BR)}</span></div>
+    ${tx.at40>0?`<div class="summary-row"><span class="summary-key">${f(tx.at40)} @ 40% higher rate</span><span class="summary-val sv-red">− ${f(tx.at40*HR)}</span></div>`:''}
+    <div class="summary-row"><span class="summary-key">Class 4 NI</span><span class="summary-val sv-red">− ${f(tx.ni)}</span></div>
+    <div class="summary-row divider-row"><span class="summary-key">Total tax + NI bill</span><span class="summary-val sv-red">${f(bill)}</span></div>
+  `;
+  document.getElementById('tax-deductions').innerHTML=`
+    <div class="summary-row"><span class="summary-key">Prop account fees</span><span class="summary-val sv-cyan">− ${f(cats.account)}</span></div>
+    <div class="summary-row"><span class="summary-key">Mentorship / education</span><span class="summary-val sv-cyan">− ${f(cats.mentorship)}</span></div>
+    <div class="summary-row"><span class="summary-key">Software / data / broadband</span><span class="summary-val" style="color:var(--muted)">Claim if applicable</span></div>
+    <div class="summary-row divider-row"><span class="summary-key">Total deductible</span><span class="summary-val sv-green">− ${f(ded)}</span></div>
+  `;
+  document.getElementById('ni-breakdown').innerHTML=`
+    <div class="summary-row"><span class="summary-key">Class 4: £12,570 → £50,270</span><span class="summary-val">6%</span></div>
+    <div class="summary-row"><span class="summary-key">Class 4: above £50,270</span><span class="summary-val">2%</span></div>
+    <div class="summary-row"><span class="summary-key">Your taxable profit</span><span class="summary-val sv-warn">${f(tx.profit)}</span></div>
+    <div class="summary-row divider-row"><span class="summary-key">Estimated Class 4 NI</span><span class="summary-val sv-red">${f(tx.ni)}</span></div>
+  `;
+  document.getElementById('tax-timeline').innerHTML=`
+    <div class="tl-item"><div class="tl-dot green"></div><div><div class="tl-date">6 APR 2025</div><div class="tl-title">Tax Year 2025/26 Began</div><div class="tl-desc">All prop income from this date counts toward your 2025/26 return.</div></div></div>
+    <div class="tl-item"><div class="tl-dot warn"></div><div><div class="tl-date">5 OCT 2026 ⚠️</div><div class="tl-title" style="color:var(--warn)">Register for Self Assessment — DEADLINE</div><div class="tl-desc">Register at gov.uk/register-for-self-assessment. You'll receive a UTR number. Don't leave this until October.</div></div></div>
+    <div class="tl-item"><div class="tl-dot cyan"></div><div><div class="tl-date">5 APR 2026</div><div class="tl-title">Tax Year Ends</div><div class="tl-desc">Download all payout statements. Export this dashboard to CSV for your records.</div></div></div>
+    <div class="tl-item"><div class="tl-dot red"></div><div><div class="tl-date">31 JAN 2027 🚨</div><div class="tl-title" style="color:var(--red)">File Online & Pay — FINAL DEADLINE</div><div class="tl-desc">Both filing and payment due by midnight. Late = £100 automatic penalty + interest charges.</div></div></div>
+  `;
+  document.getElementById('tax-slider').value=gross;
+  updateTaxSim(gross);
+}
+
+function updateTaxSim(gross){
+  gross=parseFloat(gross);
+  const cats=byCat(),ded=cats.account+cats.mentorship,tx=calcTax(gross,ded),bill=tx.propTax+tx.ni;
+  document.getElementById('tax-slider-val').textContent=f(gross);
+  document.getElementById('tax-sim-cards').innerHTML=`
+    <div class="sim-card"><div class="sl">Gross</div><div class="sv sv-cyan">${f(gross)}</div></div>
+    <div class="sim-card"><div class="sl">Taxable</div><div class="sv sv-warn">${f(tx.profit)}</div></div>
+    <div class="sim-card"><div class="sl">Income Tax</div><div class="sv sv-red">${f(tx.propTax)}</div></div>
+    <div class="sim-card"><div class="sl">Class 4 NI</div><div class="sv sv-red">${f(tx.ni)}</div></div>
+    <div class="sim-card"><div class="sl">Total Bill</div><div class="sv sv-red">${f(bill)}</div></div>
+    <div class="sim-card"><div class="sl">Take-Home</div><div class="sv sv-green">${f(Math.max(0,gross-bill))}</div></div>
+  `;
+  const pct=Math.min(100,(tx.profit/tx.basicLeft)*100);
+  document.getElementById('tax-bar').style.width=pct+'%';document.getElementById('tax-bar').style.background=pct>=100?'var(--red)':pct>70?'var(--warn)':'var(--cyan)';
+  document.getElementById('tax-bar-pct').textContent=Math.round(pct)+'%';
+}
+
+function renderAccounts(){
+  const active=accounts.filter(a=>a.status==='active');
+  document.getElementById('acc-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Total Accounts</div><div class="stat-value sv-cyan">${accounts.length}</div></div>
+    <div class="stat-card green"><div class="stat-label">Active / Funded</div><div class="stat-value sv-green">${active.length}</div></div>
+    <div class="stat-card"><div class="stat-label">Total Balance</div><div class="stat-value sv-cyan">$${active.reduce((s,a)=>s+parseFloat(a.balance),0).toLocaleString('en-US',{minimumFractionDigits:2})}</div></div>
+  `;
+  document.getElementById('acc-list').innerHTML=accounts.length?accounts.map(a=>`
+    <div class="account-item">
+      <div><div class="account-firm">${a.firm}</div><div class="account-meta">${a.type} · ${statusLabel(a.status)}</div>${a.notes?`<div class="account-meta" style="margin-top:2px;color:var(--muted)">${a.notes}</div>`:''}</div>
+      <div class="account-stats">
+        <div><div class="account-stat-label">Balance</div><div class="account-stat-val sv-cyan">$${parseFloat(a.balance).toLocaleString('en-US',{minimumFractionDigits:2})}</div></div>
+        <div><div class="account-stat-label">MLL</div><div class="account-stat-val sv-red">$${parseFloat(a.mll).toLocaleString('en-US',{minimumFractionDigits:2})}</div></div>
+        <div><div class="account-stat-label">Buffer</div><div class="account-stat-val sv-warn">$${(parseFloat(a.balance)-parseFloat(a.mll)).toLocaleString('en-US',{minimumFractionDigits:2})}</div></div>
+        <button class="del-btn" onclick="delRow('accounts','${a.id}')" style="margin-top:6px">✕</button>
+      </div>
+    </div>
+  `).join(''):'<div class="empty-state" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:14px;">No accounts yet</div>';
+}
+
+function renderChallenges(){
+  const passed=challenges.filter(c=>c.result==='pass').length,failed=challenges.filter(c=>c.result==='fail').length,total=passed+failed;
+  const rate=total>0?Math.round((passed/total)*100):0;
+  document.getElementById('hitrate-display').innerHTML=`
+    <div class="hitrate-circle"><div class="hitrate-pct">${rate}%</div><div class="hitrate-label">HIT RATE</div></div>
+    <div class="hitrate-stats">
+      <div><div class="hitrate-stat-val sv-green">${passed}</div><div class="hitrate-stat-lbl">Passed</div></div>
+      <div><div class="hitrate-stat-val sv-red">${failed}</div><div class="hitrate-stat-lbl">Failed</div></div>
+      <div><div class="hitrate-stat-val" style="color:var(--warn)">${challenges.filter(c=>c.result==='pending').length}</div><div class="hitrate-stat-lbl">Pending</div></div>
+      <div><div class="hitrate-stat-val sv-cyan">${f(challenges.reduce((s,c)=>s+parseFloat(c.cost),0))}</div><div class="hitrate-stat-lbl">Total Spent</div></div>
+    </div>
+  `;
+  document.getElementById('chal-tbody').innerHTML=challenges.length?challenges.map(c=>`<tr>
+    <td style="color:var(--muted2)">${fd(c.date)}</td><td>${c.firm}</td><td>${c.size}</td>
+    <td class="sv-red">− ${f(c.cost)}</td>
+    <td><span class="cat-pill ${c.result==='pass'?'status-pass':c.result==='fail'?'status-fail':'cat-other'}">${c.result==='pass'?'✅ PASS':c.result==='fail'?'❌ FAIL':'⏳ PENDING'}</span></td>
+    <td><span class="note-text">${c.notes||'—'}</span></td>
+    <td><button class="del-btn" onclick="delRow('challenges','${c.id}')">✕</button></td>
+  </tr>`).join(''):'<tr><td colspan="7"><div class="empty-state">No challenges logged yet</div></td></tr>';
+}
+
+function renderGoals(){
+  const with_=totWith(),now=new Date(),thisMonth=now.toISOString().slice(0,7);
+  document.getElementById('goals-list').innerHTML=goals.length?goals.map(g=>{
+    let current=0;
+    if(g.period==='monthly')current=withdrawals.filter(w=>w.date.slice(0,7)===thisMonth).reduce((s,w)=>s+parseFloat(w.gross)*(parseFloat(w.split)/100),0);
+    else if(g.period==='yearly')current=withdrawals.filter(w=>w.date.slice(0,4)===String(now.getFullYear())).reduce((s,w)=>s+parseFloat(w.gross)*(parseFloat(w.split)/100),0);
+    else current=with_;
+    const pct=Math.min(100,(current/parseFloat(g.target))*100);
+    const col=pct>=100?'var(--green)':pct>=60?'var(--warn)':'var(--cyan)';
+    return`<div class="goal-item">
+      <div class="goal-header">
+        <div><div class="goal-name">${g.name}</div><div class="goal-meta">{{{'monthly':'This month','yearly':'This year','total':'All time'}[g.period]}} · Target: ${f(g.target)}</div></div>
+        <div style="display:flex;align-items:center;gap:8px"><span style="font-family:'DM Mono',monospace;font-size:13px;color:${col}">${Math.round(pct)}%</span><button class="del-btn" onclick="delRow('goals','${g.id}')">✕</button></div>
+      </div>
+      <div class="goal-bar-track"><div class="goal-bar-fill" style="width:${pct}%;background:${col}"></div></div>
+      <div class="goal-stats"><span>${f(current)} achieved</span><span>${f(Math.max(0,parseFloat(g.target)-current))} remaining</span></div>
+    </div>`.replace('{{{}}}',({monthly:'This month',yearly:'This year',total:'All time'}[g.period]));
+  }).join(''):'<div class="empty-state" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;margin-bottom:14px;">No goals set yet — add one above!</div>';
+  updateFX();
+}
+
+function updateFX(){
+  const rate=parseFloat(document.getElementById('fx-rate-slider').value);
+  document.getElementById('fx-rate-val').textContent=rate.toFixed(2);
+  document.getElementById('conv-rate-display').textContent=`Rate: $1 = £${(1/rate).toFixed(4)} · £1 = $${rate.toFixed(4)}`;
+  const usd=parseFloat(document.getElementById('usd-input').value)||0;
+  document.getElementById('gbp-input').value=(usd/rate).toFixed(2);
+}
+function convertUSDtoGBP(){const rate=parseFloat(document.getElementById('fx-rate-slider').value);document.getElementById('gbp-input').value=((parseFloat(document.getElementById('usd-input').value)||0)/rate).toFixed(2);}
+function convertGBPtoUSD(){const rate=parseFloat(document.getElementById('fx-rate-slider').value);document.getElementById('usd-input').value=((parseFloat(document.getElementById('gbp-input').value)||0)*rate).toFixed(2);}
+
+function renderDrawdown(){
+  document.getElementById('dd-stats').innerHTML=`
+    <div class="stat-card"><div class="stat-label">Account</div><div class="stat-value sv-cyan">$50,000</div><div class="stat-sub">LucidFlex Funded</div></div>
+    <div class="stat-card"><div class="stat-label">EOD Balance</div><div class="stat-value sv-cyan">$52,799.90</div><div class="stat-sub">Confirmed close</div></div>
+    <div class="stat-card green"><div class="stat-label">MLL (LOCKED)</div><div class="stat-value sv-green">$50,100</div><div class="stat-sub">Permanent floor</div></div>
+    <div class="stat-card warn"><div class="stat-label">Buffer</div><div class="stat-value sv-warn">$2,699.90</div><div class="stat-sub">Before liquidation</div></div>
+  `;
+  const ms=[0,500,1000,1500,2000,2100,2500,2799.90,3000,4000,5000,7500,10000];
+  document.getElementById('dd-ref').innerHTML=ms.map(p=>{
+    const b=50000+p,mll=b>=52100?50100:b-2000,buf=b-mll,locked=b>=52100,isCur=p===2799.90;
+    const st=isCur?`<span class="cat-pill cat-account">YOU ★</span>`:locked?`<span class="cat-pill" style="background:rgba(0,230,118,0.12);color:var(--green)">LOCKED</span>`:`<span class="cat-pill cat-other">TRAILING</span>`;
+    return`<tr style="${isCur?'background:rgba(0,212,232,0.05)':locked?'background:rgba(0,230,118,0.03)':''}">
+      <td class="sv-green">$${p.toLocaleString('en-US',{minimumFractionDigits:2})}</td>
+      <td>$${b.toLocaleString('en-US',{minimumFractionDigits:2})}</td>
+      <td class="sv-red">$${mll.toLocaleString('en-US',{minimumFractionDigits:2})}</td>
+      <td class="sv-warn">$${buf.toLocaleString('en-US',{minimumFractionDigits:2})}</td>
+      <td>${st}</td></tr>`;
+  }).join('');
+  updateDDSim(2799.90);
+}
+
+function updateDDSim(p){
+  p=parseFloat(p);const b=50000+p,mll=b>=52100?50100:b-2000,buf=b-mll,locked=b>=52100,pct=Math.min(100,(p/2100)*100);
+  document.getElementById('dd-slider-val').textContent='$'+p.toLocaleString('en-US',{minimumFractionDigits:2});
+  document.getElementById('sim-bal').textContent='$'+b.toLocaleString('en-US',{minimumFractionDigits:2});
+  document.getElementById('sim-mll').textContent='$'+mll.toLocaleString('en-US',{minimumFractionDigits:2});
+  const bEl=document.getElementById('sim-buf');bEl.textContent='$'+buf.toLocaleString('en-US',{minimumFractionDigits:2});bEl.style.color=buf<500?'var(--red)':buf<1000?'var(--warn)':'var(--green)';
+  const sEl=document.getElementById('sim-stat');sEl.textContent=locked?'LOCKED ✓':'TRAILING';sEl.style.color=locked?'var(--green)':'var(--warn)';
+  document.getElementById('dd-bar-pct').textContent=Math.round(pct)+'%';
+  const bar=document.getElementById('dd-bar');bar.style.width=pct+'%';bar.style.background=locked?'var(--green)':pct>70?'var(--warn)':'var(--cyan)';
+}
+
+// ── CRUD ──────────────────────────────────────────────────────────────────────
+function openModal(t){document.getElementById(t+'-modal').classList.add('open');}
+function closeModal(t){document.getElementById(t+'-modal').classList.remove('open');}
+
+async function saveExpense(){
+  const date=document.getElementById('exp-date').value,description=document.getElementById('exp-desc').value.trim();
+  const cat=document.getElementById('exp-cat').value,amount=parseFloat(document.getElementById('exp-amount').value);
+  const notes=document.getElementById('exp-notes').value.trim();
+  if(!date||!description||isNaN(amount)||amount<=0){alert('Please fill required fields.');return;}
+  showLoading('Saving...');
+  const{data,error}=await sb.from('expenses').insert({user_id:currentUser.id,date,description,cat,amount,notes}).select().single();
+  hideLoading();
+  if(error){alert('Error: '+error.message);return;}
+  expenses.unshift(data);closeModal('expense');
+  ['exp-date','exp-desc','exp-amount','exp-notes'].forEach(i=>document.getElementById(i).value='');
+  render();
+}
+
+async function saveWithdrawal(){
+  const date=document.getElementById('with-date').value,firm=document.getElementById('with-firm').value.trim();
+  const gross=parseFloat(document.getElementById('with-gross').value),split=parseFloat(document.getElementById('with-split').value)||80;
+  const notes=document.getElementById('with-notes').value.trim();
+  if(!date||!firm||isNaN(gross)||gross<=0){alert('Please fill required fields.');return;}
+  showLoading('Saving...');
+  const{data,error}=await sb.from('withdrawals').insert({user_id:currentUser.id,date,firm,gross,split,notes}).select().single();
+  hideLoading();
+  if(error){alert('Error: '+error.message);return;}
+  withdrawals.unshift(data);closeModal('withdrawal');
+  ['with-date','with-firm','with-gross','with-notes'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('with-split').value='80';render();
+}
+
+async function saveAccount(){
+  const firm=document.getElementById('acc-firm').value.trim(),type=document.getElementById('acc-type').value.trim();
+  const status=document.getElementById('acc-status').value,balance=parseFloat(document.getElementById('acc-balance').value)||0;
+  const mll=parseFloat(document.getElementById('acc-mll').value)||0,notes=document.getElementById('acc-notes').value.trim();
+  if(!firm||!type){alert('Please fill required fields.');return;}
+  showLoading('Saving...');
+  const{data,error}=await sb.from('accounts').insert({user_id:currentUser.id,firm,type,status,balance,mll,notes}).select().single();
+  hideLoading();
+  if(error){alert('Error: '+error.message);return;}
+  accounts.push(data);closeModal('account');
+  ['acc-firm','acc-type','acc-balance','acc-mll','acc-notes'].forEach(i=>document.getElementById(i).value='');render();
+}
+
+async function saveChallenge(){
+  const date=document.getElementById('chal-date').value,firm=document.getElementById('chal-firm').value.trim();
+  const size=document.getElementById('chal-size').value.trim(),cost=parseFloat(document.getElementById('chal-cost').value)||0;
+  const result=document.getElementById('chal-result').value,notes=document.getElementById('chal-notes').value.trim();
+  if(!date||!firm){alert('Please fill required fields.');return;}
+  showLoading('Saving...');
+  const{data,error}=await sb.from('challenges').insert({user_id:currentUser.id,date,firm,size,cost,result,notes}).select().single();
+  hideLoading();
+  if(error){alert('Error: '+error.message);return;}
+  challenges.unshift(data);closeModal('challenge');
+  ['chal-date','chal-firm','chal-size','chal-cost','chal-notes'].forEach(i=>document.getElementById(i).value='');render();
+}
+
+async function saveGoal(){
+  const name=document.getElementById('goal-name').value.trim(),target=parseFloat(document.getElementById('goal-target').value);
+  const period=document.getElementById('goal-period').value;
+  if(!name||isNaN(target)||target<=0){alert('Please fill required fields.');return;}
+  showLoading('Saving...');
+  const{data,error}=await sb.from('goals').insert({user_id:currentUser.id,name,target,period}).select().single();
+  hideLoading();
+  if(error){alert('Error: '+error.message);return;}
+  goals.push(data);closeModal('goal');
+  ['goal-name','goal-target'].forEach(i=>document.getElementById(i).value='');render();
+}
+
+async function delRow(table,id){
+  if(!confirm('Remove this entry?'))return;
+  showLoading('Deleting...');
+  const{error}=await sb.from(table).delete().eq('id',id);
+  hideLoading();
+  if(error){alert('Error: '+error.message);return;}
+  if(table==='expenses')expenses=expenses.filter(e=>e.id!==id);
+  else if(table==='withdrawals')withdrawals=withdrawals.filter(w=>w.id!==id);
+  else if(table==='accounts')accounts=accounts.filter(a=>a.id!==id);
+  else if(table==='challenges')challenges=challenges.filter(c=>c.id!==id);
+  else if(table==='goals')goals=goals.filter(g=>g.id!==id);
+  render();
+}
+
+document.querySelectorAll('.modal-overlay').forEach(el=>el.addEventListener('click',e=>{if(e.target===el)el.classList.remove('open');}));
+
+function toggleTheme(){const h=document.documentElement,dark=h.getAttribute('data-theme')==='dark';h.setAttribute('data-theme',dark?'light':'dark');document.getElementById('theme-btn').textContent=dark?'🌙 Dark':'☀️ Light';}
+
+function exportCSV(){
+  let csv='Type,Date,Description/Firm,Category,Amount,Notes\n';
+  expenses.forEach(e=>csv+=`Expense,${e.date},"${e.description}",${catLabel(e.cat)},${parseFloat(e.amount).toFixed(2)},"${e.notes||''}"\n`);
+  withdrawals.forEach(w=>csv+=`Withdrawal,${w.date},"${w.firm}",—,${(parseFloat(w.gross)*(parseFloat(w.split)/100)).toFixed(2)},"${w.notes||''}"\n`);
+  const blob=new Blob([csv],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='prop-dashboard.csv';a.click();
+}
+
+document.getElementById('last-updated').textContent='Updated: '+new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});
+</script>
+</body>
+</html>
